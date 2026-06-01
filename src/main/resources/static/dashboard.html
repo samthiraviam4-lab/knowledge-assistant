@@ -1,74 +1,297 @@
-package com.example.knowledgeapp.controller;
+<!DOCTYPE html>
 
-import com.example.knowledgeapp.model.Note;
-import com.example.knowledgeapp.repository.NoteRepository;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.client.RestTemplate;
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Knowledge Assistant</title>
 
-import java.util.HashMap;
-import java.util.Map;
+<style>
 
-@RestController
-@RequestMapping("/ai")
-@CrossOrigin("*")
-public class AIController {
-
-    private final NoteRepository repo;
-
-    public AIController(NoteRepository repo) {
-        this.repo = repo;
-    }
-
-    @PostMapping("/summarize/{id}")
-    public String summarize(@PathVariable Long id) {
-
-        try {
-
-            Note note = repo.findById(id).orElseThrow();
-
-            RestTemplate rt = new RestTemplate();
-
-            Map<String,Object> request = new HashMap<>();
-
-            request.put("model","llama3");
-
-            request.put(
-                    "prompt",
-                    "You are a note summarizer. " +
-                    "Return ONLY a short summary in 1 or 2 sentences. " +
-                    "Do not explain. " +
-                    "Do not ask questions. " +
-                    "Do not say 'I can help'. " +
-                    "Do not add extra text.\n\n" +
-                    note.getContent()
-            );
-
-            request.put("stream",false);
-
-            Map response =
-                    rt.postForObject(
-                            "http://localhost:11434/api/generate",
-                            request,
-                            Map.class
-                    );
-
-            String summary =
-                    response.get("response")
-                            .toString()
-                            .trim();
-
-            note.setSummary(summary);
-
-            repo.save(note);
-
-            return summary;
-
-        }
-        catch (Exception e) {
-
-            e.printStackTrace();
-
-            return "AI ERROR: " + e.getMessage();
-        }
-    }
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Arial,sans-serif;
 }
+
+body{
+    background:#121212;
+    color:white;
+    padding:20px;
+}
+
+.container{
+    max-width:1000px;
+    margin:auto;
+}
+
+h1{
+    text-align:center;
+    margin-bottom:20px;
+}
+
+.card{
+    background:#1e1e1e;
+    padding:20px;
+    border-radius:12px;
+    margin-bottom:20px;
+}
+
+textarea,
+input{
+    width:100%;
+    padding:12px;
+    margin-top:10px;
+    border:none;
+    border-radius:8px;
+    background:#2b2b2b;
+    color:white;
+}
+
+button{
+    padding:10px 16px;
+    border:none;
+    border-radius:8px;
+    cursor:pointer;
+    margin-top:10px;
+    margin-right:10px;
+}
+
+.add-btn{
+    background:#4caf50;
+    color:white;
+}
+
+.summary-btn{
+    background:#2196f3;
+    color:white;
+}
+
+.delete-btn{
+    background:#f44336;
+    color:white;
+}
+
+.chat-btn{
+    background:#9c27b0;
+    color:white;
+}
+
+.summary{
+    margin-top:10px;
+    color:#90caf9;
+}
+
+.answer{
+    margin-top:15px;
+    padding:15px;
+    background:#1e1e1e;
+    border-radius:10px;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>AI Knowledge Assistant</h1>
+
+<div class="card">
+
+<h2>Add Note</h2>
+
+<textarea
+id="noteContent"
+placeholder="Write your note here">
+</textarea>
+
+<button
+class="add-btn"
+onclick="addNote()">
+Add Note </button>
+
+</div>
+
+<div class="card">
+
+<h2>AI Chat With Notes</h2>
+
+<input
+id="question"
+placeholder="Ask something from your notes">
+
+<button
+class="chat-btn"
+onclick="askAI()">
+Ask AI </button>
+
+<div
+id="chatAnswer"
+class="answer">
+AI response will appear here...
+</div>
+
+</div>
+
+<h2>Your Notes</h2>
+
+<div id="notesContainer"></div>
+
+</div>
+
+<script>
+
+const userId =
+localStorage.getItem("userId") || 10;
+
+async function loadNotes(){
+
+    const response =
+    await fetch(
+        `http://localhost:8080/notes/${userId}`
+    );
+
+    const notes =
+    await response.json();
+
+    const container =
+    document.getElementById(
+        "notesContainer"
+    );
+
+    container.innerHTML = "";
+
+    notes.forEach(note => {
+
+        container.innerHTML += `
+
+        <div class="card">
+
+            <h3>Note #${note.id}</h3>
+
+            <p>${note.content}</p>
+
+            <div class="summary">
+                <b>Summary:</b>
+                ${note.summary || "No summary yet"}
+            </div>
+
+            <button
+            class="summary-btn"
+            onclick="generateSummary(${note.id})">
+            Generate Summary
+            </button>
+
+            <button
+            class="delete-btn"
+            onclick="deleteNote(${note.id})">
+            Delete
+            </button>
+
+        </div>
+
+        `;
+    });
+}
+
+async function addNote(){
+
+    const content =
+    document.getElementById(
+        "noteContent"
+    ).value;
+
+    if(content.trim()===""){
+        return;
+    }
+
+    await fetch(
+        "http://localhost:8080/notes",
+        {
+            method:"POST",
+            headers:{
+                "Content-Type":"application/json"
+            },
+            body:JSON.stringify({
+                content:content,
+                userId:userId
+            })
+        }
+    );
+
+    document.getElementById(
+        "noteContent"
+    ).value = "";
+
+    loadNotes();
+}
+
+async function generateSummary(id){
+
+    const response =
+    await fetch(
+        `http://localhost:8080/ai/summarize/${id}`,
+        {
+            method:"POST"
+        }
+    );
+
+    const result =
+    await response.text();
+
+    alert(result);
+
+    loadNotes();
+}
+
+async function deleteNote(id){
+
+    await fetch(
+        `http://localhost:8080/notes/${id}`,
+        {
+            method:"DELETE"
+        }
+    );
+
+    loadNotes();
+}
+
+async function askAI(){
+
+    const question =
+    document.getElementById(
+        "question"
+    ).value;
+
+    const response =
+    await fetch(
+        `http://localhost:8080/chat/${userId}`,
+        {
+            method:"POST",
+            headers:{
+                "Content-Type":"application/json"
+            },
+            body:JSON.stringify({
+                question:question
+            })
+        }
+    );
+
+    const answer =
+    await response.text();
+
+    document.getElementById(
+        "chatAnswer"
+    ).innerText = answer;
+}
+
+loadNotes();
+
+</script>
+
+</body>
+</html>

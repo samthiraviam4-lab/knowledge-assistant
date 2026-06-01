@@ -2,8 +2,6 @@ package com.example.knowledgeapp.controller;
 
 import com.example.knowledgeapp.model.Note;
 import com.example.knowledgeapp.repository.NoteRepository;
-import com.google.gson.Gson;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestTemplate;
 
@@ -18,9 +16,6 @@ public class ChatController {
 
     private final NoteRepository repo;
 
-    @Value("${gemini.api.key}")
-    private String apiKey;
-
     public ChatController(NoteRepository repo) {
         this.repo = repo;
     }
@@ -28,55 +23,53 @@ public class ChatController {
     @PostMapping("/{userId}")
     public String chat(
             @PathVariable Long userId,
-            @RequestBody Map<String, String> body
+            @RequestBody Map<String,String> body
     ) {
 
         try {
 
             String question = body.get("question");
 
-            List<Note> notes = repo.findByUserId(userId);
+            List<Note> notes =
+                    repo.findByUserId(userId);
 
-            StringBuilder context = new StringBuilder();
+            StringBuilder context =
+                    new StringBuilder();
 
             for (Note note : notes) {
 
                 context.append(note.getContent())
-                        .append("\n");
-
+                        .append("\n\n");
             }
 
             String prompt =
-                    "Answer ONLY using these notes.\n\n"
+                    "Answer ONLY using the notes below.\n\n"
                             + context
-                            + "\n\nQuestion:\n"
+                            + "\nQuestion:\n"
                             + question;
 
-            Map<String, Object> textPart = new HashMap<>();
-            textPart.put("text", prompt);
+            RestTemplate rt =
+                    new RestTemplate();
 
-            Map<String, Object> part = new HashMap<>();
-            part.put("parts", List.of(textPart));
+            Map<String,Object> request =
+                    new HashMap<>();
 
-            Map<String, Object> request = new HashMap<>();
-            request.put("contents", List.of(part));
+            request.put("model","gemma:2b");
+            request.put("prompt",prompt);
+            request.put("stream",false);
 
-            RestTemplate rt = new RestTemplate();
-
-            String url =
-                    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key="
-                            + apiKey;
-
-            String response =
+            Map response =
                     rt.postForObject(
-                            url,
+                            "http://localhost:11434/api/generate",
                             request,
-                            String.class
+                            Map.class
                     );
 
-            return response;
+            return response.get("response")
+                    .toString();
 
-        } catch (Exception e) {
+        }
+        catch(Exception e){
 
             e.printStackTrace();
 

@@ -30,20 +30,15 @@ public class AIController {
 
             Map<String,Object> request = new HashMap<>();
 
-            request.put("model","llama3");
+            request.put("model","gemma:2b");
 
             request.put(
                     "prompt",
-                    "You are a note summarizer. " +
-                    "Return ONLY a short summary in 1 or 2 sentences. " +
-                    "Do not explain. " +
-                    "Do not ask questions. " +
-                    "Do not say 'I can help'. " +
-                    "Do not add extra text.\n\n" +
-                    note.getContent()
+                    "Summarize this note in 1 or 2 sentences only:\n\n"
+                            + note.getContent()
             );
 
-            request.put("stream",false);
+            request.put("stream", false);
 
             Map response =
                     rt.postForObject(
